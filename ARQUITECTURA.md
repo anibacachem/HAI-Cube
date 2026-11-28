@@ -4,7 +4,7 @@ App iOS 17+ en SwiftUI. El 3D usa RealityKit con `ARView` en modo no-AR. Todo el
 
 ## Flujo
 
-Foto (PhotosPicker) → `SubjectAnalyzer` (Vision segmenta al sujeto y calcula su color promedio y su proporción ancho/alto) → `AvatarModel.tint` y `AvatarModel.aspect` → `DogAvatar` se repinta y ajusta el largo y grosor del cuerpo → `AvatarView` lo muestra y anima.
+Foto (PhotosPicker) → `SubjectAnalyzer` (Vision segmenta al sujeto y calcula su color promedio y su proporción ancho/alto) → `AvatarModel.tint`, `AvatarModel.secondaryTint` (segundo color: patas, pecho y hocico) y `AvatarModel.aspect` → `DogAvatar` se repinta y ajusta el largo y grosor del cuerpo → `AvatarView` lo muestra y anima.
 
 ## Archivos (carpeta `HAICube/`)
 
@@ -27,7 +27,6 @@ Foto (PhotosPicker) → `SubjectAnalyzer` (Vision segmenta al sujeto y calcula s
 
 ## Pendiente
 
-- Plantilla de persona.
-- Plantillas USDZ modeladas en Blender.
-- Proporciones y patrón del pelaje desde la foto (blendshapes).
+- Más plantillas de mascota en Blender (gato, etc.). El proyecto es solo de mascotas: no habrá plantilla de persona.
+- Proporciones más finas desde la foto (blendshapes en Blender: orejas, hocico).
 - Voz y asistente con IA.

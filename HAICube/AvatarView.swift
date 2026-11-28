@@ -45,7 +45,7 @@ struct AvatarView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: ARView, context: Context) {
-        context.coordinator.dog.apply(tint: model.tint)
+        context.coordinator.dog.apply(tint: model.tint, secondary: model.secondaryTint)
         context.coordinator.dog.apply(aspect: model.aspect)
     }
 

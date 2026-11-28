@@ -28,6 +28,9 @@ final class DogAvatar {
         let girthScaled: Bool   // true: también se engorda o adelgaza (cuello y pecho)
     }
     private var parts: [Part] = []
+    private var targetShape: (length: Float, girth: Float) = (1, 1)
+    private var currentShape: (length: Float, girth: Float) = (1, 1)
+    private var lastShapeTime: TimeInterval?
     // Adelante, arriba y al costado, medidos en el sistema de ejes del modelo
     private var forward: SIMD3<Float> = [0, 0, 1]
     private var up: SIMD3<Float> = [0, 1, 0]
@@ -100,10 +103,27 @@ final class DogAvatar {
         return (length, girth)
     }
 
-    /// Alarga o acorta el cuerpo y lo engorda o adelgaza, moviendo las piezas para que sigan unidas.
+    /// Define las proporciones a las que quiere llegar el perro. El cambio se hace suave en `update`.
     func apply(aspect: Double?) {
         guard usesUSDZ else { return }
-        let (length, girth) = DogAvatar.proportions(aspect: aspect)
+        targetShape = DogAvatar.proportions(aspect: aspect)
+    }
+
+    /// Acerca las proporciones actuales a las deseadas un poco en cada cuadro (~0,3 s en llegar).
+    private func smoothShape(time t: TimeInterval) {
+        defer { lastShapeTime = t }
+        guard usesUSDZ, let last = lastShapeTime else { return }
+        let dt = Float(min(max(t - last, 0), 0.1))
+        let k = 1 - exp(-10 * dt)
+        let dL = targetShape.length - currentShape.length
+        let dG = targetShape.girth - currentShape.girth
+        guard abs(dL) > 0.0005 || abs(dG) > 0.0005 else { return }
+        currentShape = (currentShape.length + dL * k, currentShape.girth + dG * k)
+        layoutShape(length: currentShape.length, girth: currentShape.girth)
+    }
+
+    /// Alarga o acorta el cuerpo y lo engorda o adelgaza, moviendo las piezas para que sigan unidas.
+    private func layoutShape(length: Float, girth: Float) {
         let shift = (length - 1) * 0.26   // mitad del cambio de largo del cuerpo (mide 0,52 m)
         func axis(_ v: SIMD3<Float>) -> SIMD3<Float> { [abs(v.x), abs(v.y), abs(v.z)] }
         let lenAxis = axis(forward), thick = axis(up) + axis(side)
@@ -125,26 +145,30 @@ final class DogAvatar {
     }
 
     /// Pinta el USDZ según el nombre de cada pieza (nariz y ojos conservan su material oscuro).
-    private func tintUSDZ(_ tint: UIColor) {
+    private func tintUSDZ(_ tint: UIColor, secondary: UIColor?) {
         func mat(_ c: UIColor) -> Material { SimpleMaterial(color: c, roughness: 0.7, isMetallic: false) }
         let accent = mat(tint.adjusted(brightness: 0.8))
         let light = mat(tint.adjusted(brightness: 1.25, saturation: 0.6))
         let primary = mat(tint)
+        // Con segundo color (por ejemplo pecho blanco), patas, pecho y hocico lo usan.
+        // Sin segundo color, quedan como antes: hocico claro y patas más oscuras.
+        let second = secondary.map { mat($0) }
         forEachEntity(body) { e in
             guard var m = e.components[ModelComponent.self] else { return }
             switch e.name {
-            case "Cuerpo", "Cabeza", "Cuello", "Pecho": m.materials = [primary]
-            case "Hocico": m.materials = [light]
+            case "Cuerpo", "Cabeza", "Cuello": m.materials = [primary]
+            case "Pecho": m.materials = [second ?? primary]
+            case "Hocico": m.materials = [second ?? light]
             case "Oreja_I", "Oreja_D", "Cola": m.materials = [accent]
-            case let n where n.hasPrefix("Pata_"): m.materials = [accent]
+            case let n where n.hasPrefix("Pata_"): m.materials = [second ?? accent]
             default: return
             }
             e.components.set(m)
         }
     }
 
-    func apply(tint: UIColor) {
-        if usesUSDZ { tintUSDZ(tint); return }
+    func apply(tint: UIColor, secondary: UIColor? = nil) {
+        if usesUSDZ { tintUSDZ(tint, secondary: secondary); return }
         let accent = tint.adjusted(brightness: 0.8)
         let light = tint.adjusted(brightness: 1.25, saturation: 0.6)
         for (entity, role) in materials {
@@ -201,6 +225,7 @@ final class DogAvatar {
     /// Anima: respiración, cabeceo, meneo de cola y salto al tocar.
     func update(time t: TimeInterval, yaw: Float, jumpStart: TimeInterval) {
         root.orientation = simd_quatf(angle: yaw, axis: [0, 1, 0])
+        smoothShape(time: t)
 
         let breathe = 1 + 0.015 * Float(sin(t * 2.2))
         body.scale = [1, breathe, 1]
