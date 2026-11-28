@@ -67,7 +67,7 @@ final class DogAvatar {
         forEachEntity(body) { e in
             guard var m = e.components[ModelComponent.self] else { return }
             switch e.name {
-            case "Cuerpo", "Cabeza": m.materials = [primary]
+            case "Cuerpo", "Cabeza", "Cuello", "Pecho": m.materials = [primary]
             case "Hocico": m.materials = [light]
             case "Oreja_I", "Oreja_D", "Cola": m.materials = [accent]
             case let n where n.hasPrefix("Pata_"): m.materials = [accent]
