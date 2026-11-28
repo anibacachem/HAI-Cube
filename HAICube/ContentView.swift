@@ -55,6 +55,7 @@ struct ContentView: View {
                   let image = UIImage(data: data) else { status = "No se pudo leer la foto"; return }
             let traits = try await Task.detached { try SubjectAnalyzer.analyze(image) }.value
             model.tint = traits.color
+            model.aspect = traits.aspect
             status = "Color actualizado · proporción ancho/alto: \(String(format: "%.2f", traits.aspect))"
         } catch {
             status = "No se detectó un sujeto en la foto"
