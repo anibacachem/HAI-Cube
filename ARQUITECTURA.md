@@ -14,7 +14,8 @@ Foto (PhotosPicker) → `SubjectAnalyzer` (Vision segmenta al sujeto y calcula s
 | `ContentView.swift` | Pantalla principal: botón de foto, interruptor del modo cubo, mensajes de estado. |
 | `AvatarModel.swift` | Estado compartido del avatar: color, giro (`yaw`) y momento del último salto. Lo leen todas las vistas 3D. |
 | `AvatarView.swift` | Vista 3D (`ARView` no-AR). Cámara, luz, gestos (arrastrar gira, tocar salta). `yawOffset` permite ver el mismo avatar desde otro lado. |
-| `DogAvatar.swift` | Perro procedural con primitivas (marcador de posición) y su animación: respiración, cabeceo, cola, salto. |
+| `DogAvatar.swift` | Perro de la plantilla y su animación: respiración, cabeceo, cola, salto. Carga `Modelos/PerroBase.usdz` y tiñe las piezas por nombre; si el archivo falta, usa un perro procedural de respaldo. |
+| `Modelos/PerroBase.usdz` | Perro modelado en Blender: 13 piezas con nombre (Cuerpo, Cabeza, Hocico, Oreja_I/D, Pata_*, Cola, etc.) y 4 materiales (`Perro_Primario`, `Perro_Hocico`, `Perro_Acento`, `Perro_Oscuro`). |
 | `CubeModeView.swift` | Modo cubo: 4 vistas del avatar en cruz, orientadas al centro, para simular la pirámide invertida. |
 | `SubjectAnalyzer.swift` | Segmentación del sujeto con Vision y color dominante. |
 

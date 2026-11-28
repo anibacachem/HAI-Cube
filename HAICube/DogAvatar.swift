@@ -1,24 +1,84 @@
 import RealityKit
 import UIKit
 
-/// Plantilla procedural de perro hecha con primitivas.
-/// Es un marcador de posición: más adelante se reemplaza por un USDZ modelado en Blender
-/// conservando la misma API (tint, cola, salto).
+/// Plantilla de perro. Carga `PerroBase.usdz` (modelado en Blender) y, si no lo encuentra,
+/// usa un perro procedural hecho con primitivas como respaldo. Misma API en ambos casos
+/// (tint, cola, salto).
 final class DogAvatar {
     let root = Entity()
     private let body = Entity()
-    private let tailPivot = Entity()
-    private let head = Entity()
+    private var tailPivot = Entity()
+    private var head = Entity()
     private var materials: [(ModelEntity, Role)] = []
+
+    // Giro base y eje de la cabeza y la cola. En el perro procedural son fijos;
+    // en el USDZ se calculan al cargarlo, porque Blender usa Z como "arriba".
+    private var usesUSDZ = false
+    private var headBase = simd_quatf(angle: 0, axis: [0, 0, 1])
+    private var headAxis: SIMD3<Float> = [0, 0, 1]
+    private var tailBase = simd_quatf(angle: 0.9, axis: [1, 0, 0])
+    private var tailAxis: SIMD3<Float> = [0, 1, 0]
 
     private enum Role { case primary, accent, dark }
 
     init(tint: UIColor) {
-        build()
+        if !loadUSDZ() { build() }
         apply(tint: tint)
     }
 
+    /// Carga el modelo de Blender. Devuelve false si no existe o no tiene las piezas esperadas.
+    private func loadUSDZ() -> Bool {
+        guard let url = Bundle.main.url(forResource: "PerroBase", withExtension: "usdz")
+                ?? Bundle.main.url(forResource: "PerroBase", withExtension: "usdz", subdirectory: "Modelos"),
+              let model = try? Entity.load(contentsOf: url),
+              let h = model.findEntity(named: "Cabeza"),
+              let t = model.findEntity(named: "Cola") else { return false }
+
+        root.addChild(body)
+        body.addChild(model)
+
+        // El perro es más largo que alto. Si quedó "parado" al revés, se acuesta sobre sus patas.
+        let size = model.visualBounds(relativeTo: body).extents
+        if size.y > size.z { model.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0]) }
+
+        head = h
+        tailPivot = t
+        headBase = h.orientation
+        tailBase = t.orientation
+        // Cuál es "arriba" y "adelante" dentro del sistema de ejes de cada pieza
+        if let p = h.parent { headAxis = p.convert(direction: [0, 0, 1], from: root) }
+        if let p = t.parent { tailAxis = p.convert(direction: [0, 1, 0], from: root) }
+        usesUSDZ = true
+        return true
+    }
+
+    /// Recorre una entidad y todas sus hijas.
+    private func forEachEntity(_ e: Entity, _ f: (Entity) -> Void) {
+        f(e)
+        for c in e.children { forEachEntity(c, f) }
+    }
+
+    /// Pinta el USDZ según el nombre de cada pieza (nariz y ojos conservan su material oscuro).
+    private func tintUSDZ(_ tint: UIColor) {
+        func mat(_ c: UIColor) -> Material { SimpleMaterial(color: c, roughness: 0.7, isMetallic: false) }
+        let accent = mat(tint.adjusted(brightness: 0.8))
+        let light = mat(tint.adjusted(brightness: 1.25, saturation: 0.6))
+        let primary = mat(tint)
+        forEachEntity(body) { e in
+            guard var m = e.components[ModelComponent.self] else { return }
+            switch e.name {
+            case "Cuerpo", "Cabeza": m.materials = [primary]
+            case "Hocico": m.materials = [light]
+            case "Oreja_I", "Oreja_D", "Cola": m.materials = [accent]
+            case let n where n.hasPrefix("Pata_"): m.materials = [accent]
+            default: return
+            }
+            e.components.set(m)
+        }
+    }
+
     func apply(tint: UIColor) {
+        if usesUSDZ { tintUSDZ(tint); return }
         let accent = tint.adjusted(brightness: 0.8)
         let light = tint.adjusted(brightness: 1.25, saturation: 0.6)
         for (entity, role) in materials {
@@ -79,10 +139,10 @@ final class DogAvatar {
         let breathe = 1 + 0.015 * Float(sin(t * 2.2))
         body.scale = [1, breathe, 1]
 
-        head.orientation = simd_quatf(angle: 0.08 * Float(sin(t * 1.3)), axis: [0, 0, 1])
+        head.orientation = simd_quatf(angle: 0.08 * Float(sin(t * 1.3)), axis: headAxis) * headBase
 
         let wag = 0.55 * Float(sin(t * 9))
-        tailPivot.orientation = simd_quatf(angle: wag, axis: [0, 1, 0]) * simd_quatf(angle: 0.9, axis: [1, 0, 0])
+        tailPivot.orientation = simd_quatf(angle: wag, axis: tailAxis) * tailBase
 
         let dt = t - jumpStart
         var y: Float = 0
