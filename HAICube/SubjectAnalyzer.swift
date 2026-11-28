@@ -2,12 +2,20 @@ import Vision
 import CoreImage
 import UIKit
 
+/// Rasgos que se sacan de la foto.
+struct SubjectTraits {
+    /// Color promedio del sujeto.
+    let color: UIColor
+    /// Ancho dividido por alto del sujeto. Más de 1 = más largo que alto; menos de 1 = más alto que largo.
+    let aspect: Double
+}
+
 /// Extrae rasgos del sujeto de una foto, todo en el dispositivo.
 enum SubjectAnalyzer {
     enum AnalyzerError: Error { case noSubject }
 
-    /// Segmenta el sujeto principal (Vision) y devuelve su color dominante promedio.
-    static func dominantColor(of image: UIImage) throws -> UIColor {
+    /// Segmenta el sujeto principal (Vision) y devuelve su color promedio y su proporción ancho/alto.
+    static func analyze(_ image: UIImage) throws -> SubjectTraits {
         guard let cg = image.cgImage else { throw AnalyzerError.noSubject }
         let handler = VNImageRequestHandler(cgImage: cg, orientation: CGImagePropertyOrientation(image.imageOrientation))
         let request = VNGenerateForegroundInstanceMaskRequest()
@@ -32,13 +40,22 @@ enum SubjectAnalyzer {
         let img = pixels(source, gray: false)
         let msk = pixels(mask, gray: true)
         var r = 0.0, g = 0.0, b = 0.0, w = 0.0
+        // Caja que rodea al sujeto en la cuadrícula de 64×64
+        var minX = n, maxX = -1, minY = n, maxY = -1
         for i in 0..<(n * n) {
             let m = Double(msk[i * 4]) / 255
             guard m > 0.5 else { continue }
             r += Double(img[i * 4]); g += Double(img[i * 4 + 1]); b += Double(img[i * 4 + 2]); w += 1
+            let x = i % n, y = i / n
+            minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
         }
         guard w > 0 else { throw AnalyzerError.noSubject }
-        return UIColor(red: r / w / 255, green: g / w / 255, blue: b / w / 255, alpha: 1)
+        let color = UIColor(red: r / w / 255, green: g / w / 255, blue: b / w / 255, alpha: 1)
+
+        // La cuadrícula aplasta la foto a un cuadrado: se corrige con el tamaño real de la foto.
+        let boxW = Double(maxX - minX + 1) / Double(n) * Double(source.extent.width)
+        let boxH = Double(maxY - minY + 1) / Double(n) * Double(source.extent.height)
+        return SubjectTraits(color: color, aspect: boxW / boxH)
     }
 }
 

@@ -53,9 +53,9 @@ struct ContentView: View {
         do {
             guard let data = try await item.loadTransferable(type: Data.self),
                   let image = UIImage(data: data) else { status = "No se pudo leer la foto"; return }
-            let color = try await Task.detached { try SubjectAnalyzer.dominantColor(of: image) }.value
-            model.tint = color
-            status = "Avatar actualizado con el color del sujeto"
+            let traits = try await Task.detached { try SubjectAnalyzer.analyze(image) }.value
+            model.tint = traits.color
+            status = "Color actualizado · proporción ancho/alto: \(String(format: "%.2f", traits.aspect))"
         } catch {
             status = "No se detectó un sujeto en la foto"
         }
