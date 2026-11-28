@@ -19,6 +19,20 @@ final class DogAvatar {
     private var tailBase = simd_quatf(angle: 0.9, axis: [1, 0, 0])
     private var tailAxis: SIMD3<Float> = [0, 1, 0]
 
+    // Piezas que se mueven o se escalan para cambiar las proporciones (solo en el USDZ)
+    private enum Kind { case front, rear, body }
+    private struct Part {
+        let entity: Entity
+        let basePosition: SIMD3<Float>
+        let kind: Kind
+        let girthScaled: Bool   // true: también se engorda o adelgaza (cuello y pecho)
+    }
+    private var parts: [Part] = []
+    // Adelante, arriba y al costado, medidos en el sistema de ejes del modelo
+    private var forward: SIMD3<Float> = [0, 0, 1]
+    private var up: SIMD3<Float> = [0, 1, 0]
+    private var side: SIMD3<Float> = [1, 0, 0]
+
     private enum Role { case primary, accent, dark }
 
     init(tint: UIColor) {
@@ -48,8 +62,60 @@ final class DogAvatar {
         // Cuál es "arriba" y "adelante" dentro del sistema de ejes de cada pieza
         if let p = h.parent { headAxis = p.convert(direction: [0, 0, 1], from: root) }
         if let p = t.parent { tailAxis = p.convert(direction: [0, 1, 0], from: root) }
+        collectParts(from: model)
         usesUSDZ = true
         return true
+    }
+
+    /// Anota la posición original de las piezas que cambian con las proporciones.
+    private func collectParts(from model: Entity) {
+        guard let frame = model.findEntity(named: "Cuerpo")?.parent else { return }
+        forward = frame.convert(direction: [0, 0, 1], from: root)
+        up = frame.convert(direction: [0, 1, 0], from: root)
+        side = frame.convert(direction: [1, 0, 0], from: root)
+
+        let groups: [(Kind, [String])] = [
+            (.front, ["Cabeza", "Hocico", "Nariz", "Ojo_I", "Ojo_D", "Oreja_I", "Oreja_D",
+                      "Pata_Del_I", "Pata_Del_D", "Cuello", "Pecho"]),
+            (.rear, ["Cola", "Pata_Tras_I", "Pata_Tras_D"]),
+            (.body, ["Cuerpo"]),
+        ]
+        for (kind, names) in groups {
+            for name in names {
+                guard let e = model.findEntity(named: name) else { continue }
+                parts.append(Part(entity: e, basePosition: e.position, kind: kind,
+                                  girthScaled: name == "Cuello" || name == "Pecho"))
+            }
+        }
+    }
+
+    /// Convierte la proporción ancho/alto de la foto en (largo, grosor) del cuerpo.
+    /// 1.4 es la proporción del perro actual. El largo varía hasta ±20 % y el grosor hasta ±10 %.
+    static func proportions(aspect: Double?) -> (length: Float, girth: Float) {
+        guard let aspect else { return (1, 1) }
+        let ratio = Float(aspect) / 1.4
+        let length = min(1.2, max(0.8, 1 + (ratio - 1) * 0.5))
+        // Si el cuerpo se alarga, se adelgaza un poco (y al revés)
+        let girth = min(1.1, max(0.9, 1 - (length - 1) * 0.5))
+        return (length, girth)
+    }
+
+    /// Alarga o acorta el cuerpo y lo engorda o adelgaza, moviendo las piezas para que sigan unidas.
+    func apply(aspect: Double?) {
+        guard usesUSDZ else { return }
+        let (length, girth) = DogAvatar.proportions(aspect: aspect)
+        let shift = (length - 1) * 0.26   // mitad del cambio de largo del cuerpo (mide 0,52 m)
+        func axis(_ v: SIMD3<Float>) -> SIMD3<Float> { [abs(v.x), abs(v.y), abs(v.z)] }
+        let lenAxis = axis(forward), thick = axis(up) + axis(side)
+
+        for p in parts {
+            switch p.kind {
+            case .front: p.entity.position = p.basePosition + forward * shift
+            case .rear: p.entity.position = p.basePosition - forward * shift
+            case .body: p.entity.scale = lenAxis * length + thick * girth
+            }
+            if p.girthScaled { p.entity.scale = lenAxis + thick * girth }
+        }
     }
 
     /// Recorre una entidad y todas sus hijas.

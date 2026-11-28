@@ -4,7 +4,7 @@ App iOS 17+ en SwiftUI. El 3D usa RealityKit con `ARView` en modo no-AR. Todo el
 
 ## Flujo
 
-Foto (PhotosPicker) → `SubjectAnalyzer` (Vision segmenta al sujeto y calcula su color promedio) → `AvatarModel.tint` → `DogAvatar` se repinta → `AvatarView` lo muestra y anima.
+Foto (PhotosPicker) → `SubjectAnalyzer` (Vision segmenta al sujeto y calcula su color promedio y su proporción ancho/alto) → `AvatarModel.tint` y `AvatarModel.aspect` → `DogAvatar` se repinta y ajusta el largo y grosor del cuerpo → `AvatarView` lo muestra y anima.
 
 ## Archivos (carpeta `HAICube/`)
 
